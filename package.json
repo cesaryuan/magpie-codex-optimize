@@ -1,0 +1,41 @@
+{
+  "name": "magpie-codex-optimize",
+  "version": "0.1.0",
+  "description": "Magpie plugin that patches Codex magpie-models.json to enable use_responses_lite and code_mode_only for GPT models (yetone/magpie#1571).",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "gateway-hook",
+    "codex",
+    "gpt",
+    "responses-lite",
+    "code-mode"
+  ],
+  "scripts": {
+    "patch": "node ./bin/patch.mjs",
+    "test": "node --test ./test/*.test.mjs"
+  },
+  "magpie": {
+    "hooks": "./codex-optimize.hooks.mjs",
+    "options": {
+      "catalogPath": "",
+      "catalogPaths": [],
+      "includePatterns": [
+        "^gpt(?:[-_.\\s]|\\d|$)"
+      ],
+      "excludePatterns": [],
+      "matchDisplayName": true,
+      "patch": {
+        "use_responses_lite": true,
+        "tool_mode": "code_mode_only"
+      },
+      "watch": true,
+      "debounceMs": 150,
+      "pollIntervalMs": 0,
+      "debug": false,
+      "gatewayTimeoutMs": 2000
+    }
+  }
+}
