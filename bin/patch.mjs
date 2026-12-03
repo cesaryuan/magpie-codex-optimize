@@ -114,11 +114,16 @@ function main() {
 
   if (!args.quiet) {
     if (bundledModels.ok) {
+      const origin = bundledModels.fromDiskCache
+        ? `disk snapshot ${bundledModels.snapshotPath}`
+        : `"${config.codexCommand} ${config.codexArgs.join(" ")}"`;
       console.log(
-        `[magpie-codex-optimize] loaded ${bundledModels.count} native model(s) from "${config.codexCommand} ${config.codexArgs.join(" ")}"`,
+        `[magpie-codex-optimize] loaded ${bundledModels.count} native model(s) from ${origin}`,
       );
-    } else {
+    } else if (config.useFallbackPatch) {
       console.log("[magpie-codex-optimize] codex bundled catalog unavailable; using fallbackPatch");
+    } else {
+      console.log("[magpie-codex-optimize] codex bundled catalog unavailable and no disk snapshot found; skipping (fail-safe)");
     }
   }
 

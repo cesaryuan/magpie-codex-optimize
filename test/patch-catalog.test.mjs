@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  createBundledCatalogProvider,
   findBundledModel,
   indexBundledModels,
   normalizeModelSlug,
@@ -175,7 +176,7 @@ test("patchCatalogObject syncs native bundled capabilities while preserving Magp
   assert.equal(result.changed, true);
   assert.equal(result.matchedCount, 4);
   assert.equal(result.bundledMatchCount, 3);
-  assert.equal(result.fallbackMatchCount, 1);
+  assert.equal(result.fallbackMatchCount, 0);
 
   const bySlug = new Map(catalog.models.map((m) => [m.slug, m]));
 
@@ -236,8 +237,14 @@ test("patchCatalogObject syncs native bundled capabilities while preserving Magp
   assert.equal(gpt55.use_responses_lite, false);
   assert.equal("tool_mode" in gpt55, false);
 
-  // 4. Unmatched GPT model uses fallbackPatch.
+  // 4. Unmatched GPT model is skipped by default (fail-safe).
   const gpt9 = bySlug.get("sub2api/gpt-9-custom");
+  assert.equal("use_responses_lite" in gpt9, false);
+  assert.equal("tool_mode" in gpt9, false);
+
+  // Explicit opt-in fallbackPatch still works when requested.
+  const optIn = patchCatalogObject(catalog, normalizeOptions({ useFallbackPatch: true }), bundled);
+  assert.equal(optIn.fallbackMatchCount, 1);
   assert.equal(gpt9.use_responses_lite, true);
   assert.equal(gpt9.tool_mode, "code_mode_only");
 
@@ -266,7 +273,7 @@ test("patchCatalogFile preserves 1-space indent, is idempotent, and caches by fi
 
     const first = patchCatalogFile(filePath, config, cache, { bundledModels: bundled });
     assert.equal(first.status, "patched");
-    assert.equal(first.updatedCount, 4);
+    assert.equal(first.updatedCount, 3);
 
     const written = fs.readFileSync(filePath, "utf8");
     assert.match(written, /^\{\r?\n "models": \[/);
@@ -290,6 +297,7 @@ test("watcher controller automatically re-patches after atomic rename rewrite us
   const controller = createCatalogController({
     defaultOptions: {
       catalogPath: filePath,
+      bundledCachePath: false,
       watch: true,
       debounceMs: 50,
     },
@@ -334,9 +342,69 @@ test("watcher controller automatically re-patches after atomic rename rewrite us
     assert.equal(parsed.models[4].use_responses_lite, undefined);
     // Bundled catalog remained cached across the rewrite.
     assert.equal(loaderCalls, 1);
-    assert.ok(logs.filter((l) => l.includes("patched 4/6")).length >= 2);
+    assert.ok(logs.filter((l) => l.includes("patched 3/6")).length >= 2);
   } finally {
     controller.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("bundled provider persists disk snapshot and falls back safely when codex is unavailable", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "magpie-codex-snap-"));
+  const snapshotPath = path.join(dir, "bundled-models.json");
+  const missingSnapshotPath = path.join(dir, "no-such-snapshot.json");
+
+  try {
+    // 1. Live load writes disk snapshot.
+    const config = normalizeOptions({ bundledCachePath: snapshotPath });
+    const liveProvider = createBundledCatalogProvider({
+      loader: () => ({
+        models: makeBundledModels(),
+        bySlug: indexBundledModels(makeBundledModels()),
+        fingerprint: "snap-fp-1",
+        loadedAt: 1700000000000,
+      }),
+    });
+    const live = liveProvider.get(config, { force: true });
+    assert.equal(live.ok, true);
+    assert.equal(live.source, "live");
+    assert.equal(fs.existsSync(snapshotPath), true);
+
+    // 2. Fresh process with failing codex falls back to disk snapshot and preserves gpt-5.5 native flags.
+    const logs = [];
+    const offlineProvider = createBundledCatalogProvider({
+      logger: (line) => logs.push(line),
+      loader: () => {
+        throw new Error("codex ENOENT");
+      },
+    });
+    const fromDisk = offlineProvider.get(config, { force: true });
+    assert.equal(fromDisk.ok, true);
+    assert.equal(fromDisk.fromDiskCache, true);
+    assert.equal(fromDisk.source, "disk-cache");
+    assert.equal(fromDisk.count, 3);
+    assert.ok(logs.some((l) => l.includes("using disk snapshot")));
+
+    const catalog = makeSampleCatalog();
+    patchCatalogObject(catalog, config, fromDisk);
+    const bySlug = new Map(catalog.models.map((m) => [m.slug, m]));
+    assert.equal(bySlug.get("remote-magpie/auto/gpt-6.2-sol").use_responses_lite, true);
+    assert.equal(bySlug.get("remote-magpie/auto/gpt-6.2-sol").tool_mode, "code_mode_only");
+    assert.equal(bySlug.get("sub2api/gpt-5.5").use_responses_lite, false);
+    assert.equal("tool_mode" in bySlug.get("sub2api/gpt-5.5"), false);
+
+    // 3. Failing codex with NO disk snapshot stays fail-safe and leaves gpt-5.5 untouched.
+    const coldConfig = normalizeOptions({ bundledCachePath: missingSnapshotPath });
+    const coldResult = offlineProvider.get(coldConfig, { force: true });
+    assert.equal(coldResult.ok, false);
+    assert.equal(coldResult.source, "unavailable");
+
+    const coldCatalog = makeSampleCatalog();
+    const coldPatch = patchCatalogObject(coldCatalog, coldConfig, coldResult);
+    assert.equal(coldPatch.changed, false);
+    assert.equal("use_responses_lite" in coldCatalog.models[2], false);
+    assert.equal("tool_mode" in coldCatalog.models[2], false);
+  } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -364,9 +432,10 @@ test("package.json satisfies Magpie GatewayOnly hook contract and onRequest stay
 
     const ret = await mod.onRequest(
       { model: "remote-magpie/auto/gpt-6.2-sol", input: "hello" },
-      { options: { catalogPath: filePath, watch: false } },
+      { options: { catalogPath: filePath, bundledCachePath: path.join(dir, "snapshot.json"), watch: false } },
     );
     assert.equal(ret, undefined);
+    assert.equal(fs.existsSync(path.join(dir, "snapshot.json")), true);
 
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
     const sol = parsed.models.find((m) => m.slug === "remote-magpie/auto/gpt-6.2-sol");

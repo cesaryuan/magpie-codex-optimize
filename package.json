@@ -35,6 +35,7 @@
       ],
       "codexTimeoutMs": 5000,
       "bundledCacheTtlMs": 300000,
+      "bundledCachePath": "",
       "syncFields": [
         "use_responses_lite",
         "tool_mode",
@@ -58,7 +59,7 @@
         "comp_hash"
       ],
       "enrichReasoningDescriptions": true,
-      "useFallbackPatch": true,
+      "useFallbackPatch": false,
       "fallbackPatch": {
         "use_responses_lite": true,
         "tool_mode": "code_mode_only"

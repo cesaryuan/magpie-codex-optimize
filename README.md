@@ -22,9 +22,10 @@
 - `service_tiers`、`additional_speed_tiers`、`default_reasoning_level`（保留 Magpie 的档位与新会话默认推理强度）
 - `supports_parallel_tool_calls`、`supports_reasoning_summaries`、`availability_nux`、`upgrade`
 
-### 兜底策略
+### 磁盘快照与兜底策略
 
-- 当某个 GPT 模型在 `codex debug models --bundled` 中找不到匹配条目，或当前环境中临时无法执行 `codex` 时，可自动回退到 `fallbackPatch`（默认 `{"use_responses_lite": true, "tool_mode": "code_mode_only"}`，可通过 `useFallbackPatch: false` 关闭）。
+- **持久化磁盘快照**：每次成功执行 `codex debug models --bundled` 后，插件会将原生目录原子写入本机磁盘快照（默认 `~/.cache/magpie-codex-optimize/bundled-models.json`，不位于插件目录内，不会触发 Magpie 热重载）；内容指纹未变时不重复写盘。若后续某次启动时 `codex` 暂时不可用，自动回退读取最近一次成功的磁盘快照，依然能准确识别 `gpt-5.5` 等不支持 Lite / Code Mode 的模型。
+- **默认 Fail-Safe（不盲目强补）**：`useFallbackPatch` 默认为 `false`。当 `codex` 不可用且无磁盘快照、或某模型不在 Codex 原生目录中时，保持原样跳过，避免误伤不支持 Lite / Code Mode 的旧款 GPT 模型。如需给自定义别名强行兜底，可在配置中显式开启 `useFallbackPatch: true`。
 
 ## 工作原理
 
@@ -64,9 +65,10 @@ magpie plugin options magpie-codex-optimize '{"codexCommand":"D:\\scoop\\shims\\
 | `codexCommand` | `string` | `"codex"` | 用于读取原生目录的 Codex CLI 名称或绝对路径。 |
 | `codexArgs` | `string[]` | `["debug","models","--bundled"]` | 传给 Codex CLI 的参数。 |
 | `bundledCacheTtlMs` | `number` | `300000` | 原生目录内存缓存时间（毫秒）。 |
+| `bundledCachePath` | `string \| false` | `""` | 原生目录磁盘快照路径；留空默认 `~/.cache/magpie-codex-optimize/bundled-models.json`，设为 `false` / `"off"` 可关闭。 |
 | `syncFields` | `string[]` | 20 个原生能力字段 | 允许从 `codex debug models --bundled` 同步的字段白名单。 |
 | `enrichReasoningDescriptions` | `boolean` | `true` | 是否补全 `supported_reasoning_levels` 中的空描述。 |
-| `useFallbackPatch` | `boolean` | `true` | 未命中 bundled 或 `codex` 不可用时是否应用 `fallbackPatch`。 |
+| `useFallbackPatch` | `boolean` | `false` | 未命中 bundled 或无快照可用时是否应用 `fallbackPatch`（默认关闭以防误伤 `gpt-5.5` 等模型）。 |
 | `fallbackPatch` | `object` | `{"use_responses_lite": true, "tool_mode": "code_mode_only"}` | 兜底字段。 |
 | `patch` | `object` | `{}` | 额外强制覆盖的字段（优先级高于 bundled 同步结果）。 |
 | `includePatterns` / `excludePatterns` | `string[]` | `["^gpt(?:[-_.\\s]\\|\\d\\|$)"]` / `[]` | GPT 模型匹配与排除正则。 |
