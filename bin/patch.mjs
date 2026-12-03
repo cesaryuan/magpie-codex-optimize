@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import process from "node:process";
+import { createBundledCatalogProvider } from "../lib/codex-bundled.mjs";
 import {
   DEFAULT_OPTIONS,
   normalizeOptions,
@@ -10,9 +11,11 @@ import { createCatalogController } from "../lib/watcher.mjs";
 function parseArgs(argv) {
   const args = {
     catalogPaths: [],
+    codexCommand: "",
     dryRun: false,
     watch: false,
     quiet: false,
+    verbose: false,
     help: false,
   };
 
@@ -26,15 +29,22 @@ function parseArgs(argv) {
       args.watch = true;
     } else if (token === "--quiet" || token === "-q") {
       args.quiet = true;
+    } else if (token === "--verbose" || token === "-v") {
+      args.verbose = true;
     } else if (token === "--path" || token === "-p") {
       const next = argv[i + 1];
-      if (!next) {
-        throw new Error(`Missing value after ${token}`);
-      }
+      if (!next) throw new Error(`Missing value after ${token}`);
       args.catalogPaths.push(next);
       i += 1;
     } else if (token.startsWith("--path=")) {
       args.catalogPaths.push(token.slice("--path=".length));
+    } else if (token === "--codex") {
+      const next = argv[i + 1];
+      if (!next) throw new Error("Missing value after --codex");
+      args.codexCommand = next;
+      i += 1;
+    } else if (token.startsWith("--codex=")) {
+      args.codexCommand = token.slice("--codex=".length);
     } else {
       args.catalogPaths.push(token);
     }
@@ -50,7 +60,9 @@ Usage:
 
 Options:
   -p, --path <file>   Path to magpie-models.json (defaults to $CODEX_HOME/magpie-models.json or ~/.codex/magpie-models.json)
-  -n, --dry-run       Show which GPT models would be updated without modifying the file
+      --codex <cmd>   Path or command name for codex CLI (defaults to "codex")
+  -n, --dry-run       Show which GPT models and fields would be updated without modifying the file
+  -v, --verbose       Print per-model synced field lists
   -w, --watch         Keep running and automatically re-patch whenever Magpie rewrites the file
   -q, --quiet         Suppress non-error output
   -h, --help          Show this help message
@@ -67,6 +79,7 @@ function main() {
   const rawOptions = {
     ...DEFAULT_OPTIONS,
     catalogPaths: args.catalogPaths,
+    ...(args.codexCommand ? { codexCommand: args.codexCommand } : {}),
     watch: args.watch,
   };
   const config = normalizeOptions(rawOptions);
@@ -94,9 +107,28 @@ function main() {
     return;
   }
 
+  const bundledProvider = createBundledCatalogProvider({
+    logger: args.quiet ? null : (line) => console.error(line),
+  });
+  const bundledModels = bundledProvider.get(config, { force: true });
+
+  if (!args.quiet) {
+    if (bundledModels.ok) {
+      console.log(
+        `[magpie-codex-optimize] loaded ${bundledModels.count} native model(s) from "${config.codexCommand} ${config.codexArgs.join(" ")}"`,
+      );
+    } else {
+      console.log("[magpie-codex-optimize] codex bundled catalog unavailable; using fallbackPatch");
+    }
+  }
+
   let hasError = false;
   for (const filePath of config.catalogPaths) {
-    const res = patchCatalogFile(filePath, config, null, { dryRun: args.dryRun, force: true });
+    const res = patchCatalogFile(filePath, config, null, {
+      dryRun: args.dryRun,
+      force: true,
+      bundledModels,
+    });
     if (res.status === "error" || res.status === "invalid") {
       hasError = true;
       console.error(`[magpie-codex-optimize] ${res.status} (${filePath}): ${res.error?.message ?? res.error}`);
@@ -104,8 +136,15 @@ function main() {
       if (res.status === "patched" || res.status === "would-patch") {
         const verb = res.status === "patched" ? "patched" : "would patch";
         console.log(
-          `[magpie-codex-optimize] ${verb} ${res.updatedCount}/${res.totalModels} model(s) in ${filePath}: ${res.updatedSlugs.join(", ")}`,
+          `[magpie-codex-optimize] ${verb} ${res.updatedCount}/${res.totalModels} model(s) in ${filePath}:`,
         );
+        for (const item of res.details) {
+          if (args.verbose || args.dryRun) {
+            console.log(`  - ${item.slug} [${item.source}] (${item.fields.length} fields): ${item.fields.join(", ")}`);
+          } else {
+            console.log(`  - ${item.slug} [${item.source}] (${item.fields.length} fields)`);
+          }
+        }
       } else {
         console.log(`[magpie-codex-optimize] ${res.status}: ${filePath}`);
       }

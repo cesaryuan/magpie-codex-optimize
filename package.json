@@ -1,7 +1,7 @@
 {
   "name": "magpie-codex-optimize",
-  "version": "0.1.0",
-  "description": "Magpie plugin that patches Codex magpie-models.json to enable use_responses_lite and code_mode_only for GPT models (yetone/magpie#1571).",
+  "version": "0.2.0",
+  "description": "Magpie plugin that syncs native Codex model capabilities from `codex debug models --bundled` into Codex magpie-models.json for GPT models (yetone/magpie#1571).",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -27,15 +27,48 @@
       ],
       "excludePatterns": [],
       "matchDisplayName": true,
-      "patch": {
+      "codexCommand": "codex",
+      "codexArgs": [
+        "debug",
+        "models",
+        "--bundled"
+      ],
+      "codexTimeoutMs": 5000,
+      "bundledCacheTtlMs": 300000,
+      "syncFields": [
+        "use_responses_lite",
+        "tool_mode",
+        "experimental_supported_tools",
+        "model_messages",
+        "base_instructions",
+        "include_apps_usage_instructions",
+        "include_plugin_usage_instructions",
+        "include_skills_usage_instructions",
+        "web_search_tool_type",
+        "supports_image_detail_original",
+        "supports_reasoning_effort_updates",
+        "support_verbosity",
+        "default_verbosity",
+        "default_reasoning_summary",
+        "multi_agent_version",
+        "multi_agent_reasoning_effort",
+        "node_repl_disabled",
+        "node_repl_auto_review_required",
+        "supports_experimental_context",
+        "comp_hash"
+      ],
+      "enrichReasoningDescriptions": true,
+      "useFallbackPatch": true,
+      "fallbackPatch": {
         "use_responses_lite": true,
         "tool_mode": "code_mode_only"
       },
+      "patch": {},
       "watch": true,
       "debounceMs": 150,
       "pollIntervalMs": 0,
       "debug": false,
-      "gatewayTimeoutMs": 2000
+      "gatewayTimeoutMs": 3000
     }
   }
 }
