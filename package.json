@@ -18,6 +18,11 @@
     "test": "node --test ./test/*.test.mjs"
   },
   "magpie": {
+    "summary": {
+      "en": "Syncs native Codex model capabilities from codex debug models --bundled into magpie-models.json for GPT models.",
+      "zh": "从本机 codex debug models --bundled 动态同步 GPT 模型原生能力（Lite / Code Mode 等）到 magpie-models.json。",
+      "zh-TW": "從本機 codex debug models --bundled 動態同步 GPT 模型原生能力（Lite / Code Mode 等）到 magpie-models.json。"
+    },
     "hooks": "./codex-optimize.hooks.mjs",
     "panels": [
       {
