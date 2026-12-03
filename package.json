@@ -19,6 +19,17 @@
   },
   "magpie": {
     "hooks": "./codex-optimize.hooks.mjs",
+    "panels": [
+      {
+        "slot": "settings",
+        "title": "Codex Optimize",
+        "titles": {
+          "zh": "Codex 模型优化",
+          "zh-TW": "Codex 模型最佳化"
+        },
+        "file": "ui/settings.html"
+      }
+    ],
     "options": {
       "catalogPath": "",
       "catalogPaths": [],

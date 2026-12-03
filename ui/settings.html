@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex Optimize</title>
+  <link rel="stylesheet" href="settings.css">
+  <script src="_magpie/bridge.js"></script>
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <main class="panel">
+    <header class="panel-header">
+      <div class="header-copy">
+        <p class="subtitle" data-i18n="subtitle"></p>
+      </div>
+      <div class="header-actions">
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+        <button type="button" class="btn-secondary" id="resetBtn" data-i18n="reset"></button>
+        <button type="button" class="btn-primary" id="saveBtn" data-i18n="save"></button>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <h3 data-i18n="sectionBehavior"></h3>
+      </div>
+      <div class="toggle-grid">
+        <label class="toggle-item">
+          <input type="checkbox" id="opt-watch">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="watchTitle"></span>
+            <span class="toggle-desc" data-i18n="watchDesc"></span>
+          </span>
+        </label>
+        <label class="toggle-item">
+          <input type="checkbox" id="opt-enrich">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="enrichTitle"></span>
+            <span class="toggle-desc" data-i18n="enrichDesc"></span>
+          </span>
+        </label>
+        <label class="toggle-item">
+          <input type="checkbox" id="opt-fallback">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="fallbackTitle"></span>
+            <span class="toggle-desc" data-i18n="fallbackDesc"></span>
+          </span>
+        </label>
+        <label class="toggle-item">
+          <input type="checkbox" id="opt-debug">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="debugTitle"></span>
+            <span class="toggle-desc" data-i18n="debugDesc"></span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h3 data-i18n="sectionSyncFields"></h3>
+          <p class="hint" id="syncCount"></p>
+        </div>
+        <div class="preset-bar">
+          <button type="button" class="btn-ghost" id="presetAll" data-i18n="presetAll"></button>
+          <button type="button" class="btn-ghost" id="presetMinimal" data-i18n="presetMinimal"></button>
+          <button type="button" class="btn-ghost" id="presetNone" data-i18n="presetNone"></button>
+        </div>
+      </div>
+      <div id="syncFieldGroups" class="field-groups"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h3 data-i18n="sectionPaths"></h3>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="opt-catalogPath" data-i18n="catalogPathLabel"></label>
+          <input type="text" id="opt-catalogPath" spellcheck="false" autocomplete="off">
+          <span class="hint" data-i18n="catalogPathHint"></span>
+        </div>
+        <div class="field">
+          <label for="opt-codexCommand" data-i18n="codexCommandLabel"></label>
+          <input type="text" id="opt-codexCommand" spellcheck="false" autocomplete="off">
+          <span class="hint" data-i18n="codexCommandHint"></span>
+        </div>
+        <div class="field">
+          <label for="opt-bundledCachePath" data-i18n="bundledCachePathLabel"></label>
+          <input type="text" id="opt-bundledCachePath" spellcheck="false" autocomplete="off">
+          <span class="hint" data-i18n="bundledCachePathHint"></span>
+        </div>
+        <div class="field">
+          <label for="opt-bundledCacheTtlMs" data-i18n="bundledCacheTtlLabel"></label>
+          <input type="number" id="opt-bundledCacheTtlMs" min="0" step="1000">
+          <span class="hint" data-i18n="bundledCacheTtlHint"></span>
+        </div>
+      </div>
+    </section>
+
+    <details class="section advanced" id="advancedDetails">
+      <summary data-i18n="sectionAdvanced"></summary>
+      <div class="advanced-body">
+        <label class="toggle-item inline-toggle">
+          <input type="checkbox" id="opt-matchDisplayName">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-i18n="matchDisplayNameTitle"></span>
+            <span class="toggle-desc" data-i18n="matchDisplayNameDesc"></span>
+          </span>
+        </label>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="opt-includePatterns" data-i18n="includePatternsLabel"></label>
+            <textarea id="opt-includePatterns" rows="2" spellcheck="false"></textarea>
+            <span class="hint" data-i18n="patternsHint"></span>
+          </div>
+          <div class="field">
+            <label for="opt-excludePatterns" data-i18n="excludePatternsLabel"></label>
+            <textarea id="opt-excludePatterns" rows="2" spellcheck="false"></textarea>
+            <span class="hint" data-i18n="excludePatternsHint"></span>
+          </div>
+          <div class="field">
+            <label for="opt-debounceMs" data-i18n="debounceMsLabel"></label>
+            <input type="number" id="opt-debounceMs" min="0" max="10000" step="50">
+          </div>
+          <div class="field">
+            <label for="opt-pollIntervalMs" data-i18n="pollIntervalMsLabel"></label>
+            <input type="number" id="opt-pollIntervalMs" min="0" step="1000">
+            <span class="hint" data-i18n="pollIntervalMsHint"></span>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="opt-patch" data-i18n="patchJsonLabel"></label>
+            <textarea id="opt-patch" class="code-input" rows="3" spellcheck="false"></textarea>
+            <span class="hint" data-i18n="patchJsonHint"></span>
+          </div>
+          <div class="field">
+            <label for="opt-fallbackPatch" data-i18n="fallbackPatchJsonLabel"></label>
+            <textarea id="opt-fallbackPatch" class="code-input" rows="3" spellcheck="false"></textarea>
+            <span class="hint" data-i18n="fallbackPatchJsonHint"></span>
+          </div>
+        </div>
+      </div>
+    </details>
+  </main>
+</body>
+</html>

@@ -409,11 +409,26 @@ test("bundled provider persists disk snapshot and falls back safely when codex i
   }
 });
 
-test("package.json satisfies Magpie GatewayOnly hook contract and onRequest stays transparent with live codex", async () => {
+test("package.json satisfies Magpie GatewayOnly hook + settings panel contract and onRequest stays transparent with live codex", async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
   assert.equal(pkg.magpie?.hooks, "./codex-optimize.hooks.mjs");
   assert.equal(pkg.main, undefined);
   assert.equal(pkg.exports, undefined);
+
+  assert.ok(Array.isArray(pkg.magpie?.panels) && pkg.magpie.panels.length === 1);
+  const panel = pkg.magpie.panels[0];
+  assert.equal(panel.slot, "settings");
+  assert.equal(panel.file, "ui/settings.html");
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, "ui", "settings.html")), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, "ui", "settings.css")), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, "ui", "settings.js")), true);
+
+  // Verify Magpie strict CSP compliance: bridge + external defer script, no inline script body or <form>.
+  const html = fs.readFileSync(path.join(ROOT_DIR, "ui", "settings.html"), "utf8");
+  assert.match(html, /<script src="_magpie\/bridge\.js"><\/script>/);
+  assert.match(html, /<script src="settings\.js" defer><\/script>/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
+  assert.doesNotMatch(html, /<form\b/i);
 
   for (const indexFile of ["index.ts", "index.tsx", "index.js", "index.mjs", "index.cjs"]) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, indexFile)), false);
@@ -429,6 +444,26 @@ test("package.json satisfies Magpie GatewayOnly hook contract and onRequest stay
     const mod = await import(`../codex-optimize.hooks.mjs?test=${Date.now()}`);
     assert.equal(typeof mod.onRequest, "function");
     assert.equal(typeof mod.onSignIn, "function");
+    assert.equal(typeof mod.loadSavedMagpieOptions, "function");
+
+    // Verify loadSavedMagpieOptions resolves saved UI options from plugins.json by path or package name.
+    const pluginsJsonPath = path.join(dir, "plugins.json");
+    fs.writeFileSync(
+      pluginsJsonPath,
+      JSON.stringify({
+        plugins: [
+          { spec: "other-plugin", options: { watch: false } },
+          { spec: ROOT_DIR, options: { debug: true, syncFields: ["use_responses_lite", "tool_mode"] } },
+        ],
+      }),
+      "utf8",
+    );
+    const loadedOpts = mod.loadSavedMagpieOptions({
+      pluginDir: ROOT_DIR,
+      packageName: "magpie-codex-optimize",
+      pluginsJsonPaths: [pluginsJsonPath],
+    });
+    assert.deepEqual(loadedOpts, { debug: true, syncFields: ["use_responses_lite", "tool_mode"] });
 
     const ret = await mod.onRequest(
       { model: "remote-magpie/auto/gpt-6.2-sol", input: "hello" },

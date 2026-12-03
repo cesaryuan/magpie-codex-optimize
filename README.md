@@ -48,7 +48,17 @@ magpie plugin list
 magpie plugin rm magpie-codex-optimize
 ```
 
-## 自定义配置（可选）
+## 配置界面（Magpie 设置页内嵌面板）
+
+安装并启用本插件后，打开 Magpie 窗口的 **设置 › 插件（Settings › Plugins）** 即可直接看到 **Codex 模型优化 / Codex Optimize** 设置面板：
+
+- 自动跟随 Magpie 的深浅色主题与中/英文界面语言；
+- 可视化开关实时监听、推理档位说明补全、兜底策略与调试日志；
+- 按分组勾选需要从 `codex debug models --bundled` 同步的 20 个原生能力字段（内置“默认全部 / 仅 Lite + Code Mode / 全部取消”快捷预设）；
+- 可配置 `magpie-models.json` 路径、`codex` CLI 路径、磁盘快照路径、包含/排除正则以及额外 `patch` JSON；
+- 点击 **保存** 后通过 Magpie 官方 `magpie.options.set()` 写入 `plugins.json` 并自动重载插件立即生效。
+
+## 命令行配置（可选）
 
 使用 `magpie plugin options` 覆盖任意默认配置，例如指定自定义 `codex` 路径或增减 `syncFields`：
 

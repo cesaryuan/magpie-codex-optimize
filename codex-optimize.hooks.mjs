@@ -1,29 +1,94 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_OPTIONS } from "./lib/patch-catalog.mjs";
+import { DEFAULT_OPTIONS, normalizePathKey } from "./lib/patch-catalog.mjs";
 import { createCatalogController } from "./lib/watcher.mjs";
 
-function loadPackageDefaultOptions() {
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+function readJsonQuietly(filePath) {
   try {
-    const dir = path.dirname(fileURLToPath(import.meta.url));
-    const pkgPath = path.join(dir, "package.json");
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-    if (pkg?.magpie?.options && typeof pkg.magpie.options === "object") {
-      return { ...DEFAULT_OPTIONS, ...pkg.magpie.options };
-    }
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch {
-    // Fall back to built-in defaults if package.json is unavailable.
+    return null;
   }
-  return { ...DEFAULT_OPTIONS };
 }
 
+function loadPackageInfo() {
+  const pkg = readJsonQuietly(path.join(PLUGIN_DIR, "package.json"));
+  const name = typeof pkg?.name === "string" && pkg.name.trim() ? pkg.name.trim() : "magpie-codex-optimize";
+  const options = pkg?.magpie?.options && typeof pkg.magpie.options === "object"
+    ? { ...DEFAULT_OPTIONS, ...pkg.magpie.options }
+    : { ...DEFAULT_OPTIONS };
+  return { name, options };
+}
+
+export function getMagpiePluginsJsonCandidates(env = process.env) {
+  const candidates = [];
+  const xdg = typeof env?.XDG_CONFIG_HOME === "string" ? env.XDG_CONFIG_HOME.trim() : "";
+  if (xdg) {
+    candidates.push(path.join(xdg, "magpie", "plugins.json"));
+  }
+  candidates.push(path.join(os.homedir(), ".config", "magpie", "plugins.json"));
+  return [...new Set(candidates.map((p) => path.resolve(p)))];
+}
+
+export function loadSavedMagpieOptions({
+  pluginDir = PLUGIN_DIR,
+  packageName = "magpie-codex-optimize",
+  pluginsJsonPaths = getMagpiePluginsJsonCandidates(),
+} = {}) {
+  const dirKey = normalizePathKey(pluginDir);
+  const pkgLower = packageName.toLowerCase();
+
+  for (const filePath of pluginsJsonPaths) {
+    const data = readJsonQuietly(filePath);
+    if (!data || !Array.isArray(data.plugins)) continue;
+
+    for (const entry of data.plugins) {
+      if (!entry || typeof entry !== "object" || typeof entry.spec !== "string") continue;
+      if (!entry.options || typeof entry.options !== "object" || Array.isArray(entry.options)) continue;
+
+      const spec = entry.spec.trim();
+      if (!spec) continue;
+
+      const specLower = spec.toLowerCase();
+      let matched = specLower === pkgLower
+        || specLower.endsWith(`/${pkgLower}`)
+        || specLower.startsWith(`${pkgLower}@`)
+        || specLower.includes(`/${pkgLower}@`);
+
+      if (!matched) {
+        try {
+          matched = normalizePathKey(spec) === dirKey;
+        } catch {
+          matched = false;
+        }
+      }
+
+      if (matched) {
+        return entry.options;
+      }
+    }
+  }
+  return null;
+}
+
+const pkgInfo = loadPackageInfo();
 const controller = createCatalogController({
-  defaultOptions: loadPackageDefaultOptions(),
+  defaultOptions: pkgInfo.options,
   logger: (line) => console.error(line),
 });
 
 if (process.env.MAGPIE_CODEX_OPTIMIZE_NO_AUTOSTART !== "1") {
+  const saved = loadSavedMagpieOptions({
+    pluginDir: PLUGIN_DIR,
+    packageName: pkgInfo.name,
+  });
+  if (saved) {
+    controller.applyOptions(saved);
+  }
   controller.start();
 }
 
