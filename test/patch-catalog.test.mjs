@@ -166,6 +166,24 @@ test("normalizeModelSlug and findBundledModel match provider prefixes, dated suf
   assert.equal(findBundledModel("remote-magpie/group/claude-opus-5-5", map), null);
 });
 
+// Exercise the catalog patch so the alias has to pass both GPT filtering and native lookup.
+test("patchCatalogObject syncs prefixed GPT aliases and respects exclusions", () => {
+  const sol = { slug: "remote-magpie/group/ultrafast-gpt-6.2-sol" };
+  const luna = { slug: "relay/priority_GPT-6-Luna-fast-2026-09-14" };
+  const excluded = { slug: "remote-magpie/group/disabled-gpt-6.2-sol" };
+  const nonGpt = { slug: "remote-magpie/group/ultrafast-supergpt-6.2-sol" };
+  const catalog = { models: [sol, luna, excluded, nonGpt] };
+  const config = normalizeOptions({ excludePatterns: ["^remote-magpie/group/disabled-"] });
+
+  patchCatalogObject(catalog, config, makeBundledModels());
+
+  assert.equal(sol.base_instructions, "Native GPT-6.2 Sol instructions");
+  assert.equal(sol.slug, "remote-magpie/group/ultrafast-gpt-6.2-sol");
+  assert.equal(luna.base_instructions, "Native GPT-6 Luna instructions");
+  assert.equal("base_instructions" in excluded, false);
+  assert.equal("base_instructions" in nonGpt, false);
+});
+
 test("patchCatalogObject syncs native bundled capabilities while preserving Magpie-owned fields and guards", () => {
   const catalog = makeSampleCatalog();
   const config = normalizeOptions();

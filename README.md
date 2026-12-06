@@ -3,6 +3,7 @@
 面向 [yetone/magpie](https://github.com/yetone/magpie) 的异步网关 Hook 插件（`magpie.hooks`），用于缓解 [yetone/magpie#1571](https://github.com/yetone/magpie/issues/1571) 中的 Codex 模型目录能力缺失问题。
 
 它不再硬编码字段值，而是直接从本机 Codex 二进制的 `codex debug models --bundled` 动态读取原生模型目录，按模型 `slug`（自动去除 `provider/group/` 前缀与日期后缀，并支持 Codex 同款最长前缀匹配）将对应 GPT 模型的原生能力字段同步到 Magpie 生成的 `magpie-models.json`（默认 `$CODEX_HOME/magpie-models.json` 或 `~/.codex/magpie-models.json`）。
+模型名中紧挨 `gpt` 的 `-`、`_` 或 `.` 也可分隔路由前缀。例如 `remote-magpie/group/ultrafast-gpt-6.2-sol` 可匹配原生 `gpt-6.2-sol`。
 
 非 GPT 模型（如 Claude、DeepSeek、Grok 等）保持原样不动。
 
